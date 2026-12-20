@@ -22,49 +22,47 @@ tableRows.forEach(tr=>tr.querySelector(".coat-link").addEventListener("click",e=
 $("share").addEventListener("click",async()=>{if(!current)return;const text=cap(current.breed)+" · "+current.name+" — "+scoreFor(current.p)+"/100 coat rarity, 1 in "+Math.round(1/current.p)+" estimated. Check yours with Chicken Companion.";const url=new URL(location.href);url.searchParams.set("breed",current.breed);url.searchParams.set("style",current.style);url.hash="checker";try{if(navigator.share){await navigator.share({title:"CS2 chicken rarity",text,url:url.href});}else if(navigator.clipboard){await navigator.clipboard.writeText(text+" "+url.href);$("share-feedback").textContent="Result and link copied.";}else{$("share-feedback").textContent="Copy this result’s URL from your address bar.";history.replaceState(null,"",url);}}catch(e){if(e.name!=="AbortError"){$("share-feedback").textContent="Sharing unavailable. Copy the URL from your address bar.";history.replaceState(null,"",url);}}});
 async function loadStats(){try{const res=await fetch("https://rtizkcrxiynkfvsybrfp.supabase.co/functions/v1/chicken-stats",{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error();const value=await res.json();if(!Number.isSafeInteger(value.total)||value.total<0||!Array.isArray(value.coats)||value.coats.length!==34||!rows.every(r=>value.coats.filter(c=>c.breed===r.breed&&c.style===r.style&&Number.isSafeInteger(c.count)&&c.count>=0).length===1)||value.coats.reduce((n,c)=>n+c.count,0)!==value.total)throw Error();stats=value;$("registry-total").textContent=stats.total.toLocaleString();$("community-total").textContent=stats.total.toLocaleString();$("registry-status").textContent="Registry online";$("registry-dot").classList.add("online");tableRows.forEach(tr=>{const n=countFor({breed:tr.dataset.breed,style:Number(tr.dataset.style)});tr.querySelector("[data-registry-count]").textContent=n?.toLocaleString()??"—";});update(false);}catch{$("registry-status").textContent="Registry unavailable";$("registry-dot").classList.add("offline");}}
 
-// Inspect-envelope algorithm adapted from the existing Chicken Companion app,
-// derived from csfloat/cs-inspect-serializer (MIT). See inspect-notices.txt.
-// Decode locally only; never transmit or retain the raw inspect link or item ID.
-function decodeInspect(input){
-  let link=input.trim();
-  if(!link||link.length>131072)throw Error("Paste a complete Steam chicken inspect link.");
-  if(/^\d+$/.test(link))throw Error("A seed or item ID alone cannot identify the base coat. Use a Steam inspect link or select breed and style below.");
-  try{for(let i=0;i<2&&link.includes("%");i++)link=decodeURIComponent(link);}catch{throw Error("The link has invalid URL encoding.");}
-  const m=link.match(/^steam:\/\/(?:run|rungame)\/730\/(?:[0-9]+\/)?\/?\+?csgo_econ_action_preview[ \t]+([^\s]+)$/i);
-  if(!m)throw Error("Paste the full Steam inspect link for your chicken.");
-  const token=m[1];
-  if(/^[SM]\d+A\d+D\d+$/i.test(token))throw Error("This older reference-only link does not contain the chicken's appearance. Use a modern encoded inspect link or select the coat manually.");
-  if(token.length>65536||token.length<10||token.length%2||!/^[0-9a-f]+$/i.test(token))throw Error("Invalid inspect payload.");
-  const bytes=Uint8Array.from(token.match(/../g),x=>parseInt(x,16)),key=bytes[0];
-  if(key)for(let i=0;i<bytes.length;i++)bytes[i]^=key;
-  const end=bytes.length-4,body=bytes.subarray(1,end);
-  if(!key){
-    let crc=0xffffffff;for(const byte of [0,...body]){crc^=byte;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
-    crc=(~crc)>>>0;const check=((crc&0xffff)^Math.imul(body.length,crc))>>>0;
-    const actual=new DataView(bytes.buffer).getUint32(end,false);
-    if(check!==actual)throw Error("The link checksum does not match. Copy a fresh inspect link.");
-  }
+// Saved pet-file parser: based on the existing Chicken Companion PetFileDecoder.
+// Only read the framed protobuf; skip archive photos and do not upload the file.
+function decodePetBody(body){
   let pos=0;const fields=new Map(),wanted=new Set([2,3,4,8,13,14,19,21,23]);
-  const fail=()=>{throw Error("This inspect payload is incomplete or unsupported.");};
+  const fail=()=>{throw Error("This pet snapshot is incomplete or unsupported.");};
   function varint(){let value=0n;for(let i=0;i<10;i++){if(pos>=body.length)fail();const b=body[pos++];if(i===9&&b>1)fail();value|=BigInt(b&127)<<BigInt(7*i);if(!(b&128))return value;}fail();}
   while(pos<body.length){let tag=varint();if(tag===0n||tag>0xffffffffn)fail();const f=Number(tag>>3n),w=Number(tag&7n);
     if(w===0){const value=varint();if(wanted.has(f)){if(fields.has(f))fail();if(f!==2&&value>0xffffffffn)fail();fields.set(f,value);}}
     else if(w===1){pos+=8;}else if(w===2){const size=varint();if(size>BigInt(body.length-pos))fail();pos+=Number(size);}else if(w===5){pos+=4;}else fail();if(pos>body.length)fail();
   }
-  if(key&&![2,3,4,13,14].every(f=>fields.has(f)))fail();
   const definition=Number(fields.get(3)),stage=Number(fields.get(23));
   if(definition===4948)throw Error("This is an egg. Its adult coat isn't available yet.");
-  if(definition!==4681)throw Error("This link does not identify a chicken pet.");
+  if(definition!==4681)throw Error("This file does not identify a chicken pet.");
   if(!fields.get(2))fail();
   if(stage===0||stage===1)throw Error("This chicken has not reached the adult coat stage yet.");
   if(stage!==2&&stage!==3)throw Error("The chicken's growth stage is missing or unsupported.");
   const b=({3:"catalana",4:"silkie",5:"polish"})[Number(fields.get(19))],style=Number(fields.get(21));
-  if(!b||!Number.isSafeInteger(style)||style<1||style>({catalana:13,silkie:9,polish:12})[b])throw Error("This pet's breed or style is not in the current coat index.");
-  return {breed:b,style,verified:key===0};
+  if(!b||!Number.isSafeInteger(style)||style<1||style>({catalana:13,silkie:9,polish:12})[b])throw Error("The saved breed or style is unavailable or not recognized. Select it manually below.");
+  return {breed:b,style};
 }
-const inspect=$("inspect"),inspectStatus=$("inspect-status");
-function importInspect(){if(!inspect.value.trim()&&inspectStatus.dataset.kind==="success")return;try{const p=decodeInspect(inspect.value);choose(p.breed,p.style);inspectStatus.hidden=false;inspectStatus.dataset.kind="success";inspectStatus.textContent="Imported "+cap(p.breed)+" · "+current.name+" (Style "+p.style+"). "+(p.verified?"Link checksum verified.":"Masked link decoded; checksum not verified.");inspect.value="";}catch(e){inspectStatus.hidden=false;inspectStatus.dataset.kind="error";inspectStatus.textContent=e.message;}}
-$("inspect-form").addEventListener("submit",e=>{e.preventDefault();importInspect();});
-inspect.addEventListener("paste",()=>setTimeout(()=>{if(/^steam(?::|%)/i.test(inspect.value.trim()))importInspect();},0));
+
+async function decodePetFile(file){
+  const fail=()=>{throw Error("This is not a supported CS2 pet.bin or PET2 HatchBook file.");};
+  if(file.size>64*1024*1024)throw Error("This file is larger than 64 MB. Try the smaller local pet.bin.");
+  if(file.size<5)fail();
+  const prefix=new Uint8Array(await file.slice(0,Math.min(file.size,32780)).arrayBuffer());
+  const magic=[80,69,84,50],cloud=magic.every((b,i)=>prefix[i]===b);
+  const view=new DataView(prefix.buffer);
+  const length=at=>{if(at+4>prefix.length)fail();return view.getUint32(at,true);};
+  const start=cloud?8:0,snapshotCount=cloud?length(4):file.size;
+  if(snapshotCount<=4||snapshotCount>32772||start+snapshotCount>file.size)fail();
+  if(cloud){
+    if(file.size<start+snapshotCount+6)fail();
+    const trailer=new Uint8Array(await file.slice(file.size-6).arrayBuffer());
+    if(![4,12,...magic].every((b,i)=>trailer[i]===b))fail();
+  }
+  const payloadCount=length(start);
+  if(payloadCount!==snapshotCount-4||payloadCount<=0||payloadCount>32768||start+4+payloadCount>prefix.length)fail();
+  return decodePetBody(prefix.subarray(start+4,start+4+payloadCount));
+}
+const petFile=$("pet-file"),inspectStatus=$("inspect-status");let importVersion=0;
+petFile.addEventListener("change",async()=>{const file=petFile.files?.[0];if(!file)return;const version=++importVersion;inspectStatus.hidden=false;inspectStatus.dataset.kind="";inspectStatus.textContent="Reading saved pet data…";try{const parsed=await decodePetFile(file);if(version!==importVersion)return;choose(parsed.breed,parsed.style);inspectStatus.dataset.kind="success";inspectStatus.textContent="Imported "+cap(parsed.breed)+" · "+current.name+" (Style "+parsed.style+"). This is a saved snapshot, not a live Steam lookup.";}catch(e){if(version!==importVersion)return;inspectStatus.dataset.kind="error";inspectStatus.textContent=e.message||"Unable to read pet file. Select your coat manually."; }finally{if(version===importVersion)petFile.value="";}});
 
 loadStats();
