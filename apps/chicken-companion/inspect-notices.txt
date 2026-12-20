@@ -1,0 +1,38 @@
+Chicken Companion website inspect decoder and artwork notices
+
+The inspect-envelope algorithm is adapted from Chicken Companion's native decoder,
+derived from csfloat/cs-inspect-serializer, revision ca19e4d6fb9e6a96428e45d4b91ff2c33e386968.
+Source: https://github.com/csfloat/cs-inspect-serializer
+
+MIT License
+Copyright (c) 2023 FitChiON
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+CS2 artwork: original game models and textures belong to Valve. The 34 PNG
+renders were previously included in the Chicken Companion iOS project.
+Render source: https://csskinlab.com/pets (retrieved October 8, 2026 for iOS).
+They are references for identification, not claimed as original artwork.
+Chicken Companion is independent of Valve and CSSkinLab.
+
+The decoder uses the game's tracked CEconItemPreviewDataBlock protobuf field
+numbers from SteamTracking/Protobufs revision 78c82519b58d748a4f99dac78cf624fc5cea6282.
+Mapping reference: SteamTracking/GameTracking-CS2 revision 41efe395c393f088a613450678a7e016db00d83a.
+A seed is not a substitute for the breed and style fields; masked envelopes are
+structurally decoded but their checksums are unverified.
