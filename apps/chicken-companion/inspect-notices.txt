@@ -36,3 +36,5 @@ numbers from SteamTracking/Protobufs revision 78c82519b58d748a4f99dac78cf624fc5c
 Mapping reference: SteamTracking/GameTracking-CS2 revision 41efe395c393f088a613450678a7e016db00d83a.
 A seed is not a substitute for the breed and style fields; masked envelopes are
 structurally decoded but their checksums are unverified.
+
+AK-47 virtual cosmetic preview images are original Valve/Steam CDN images; the source URLs were catalogued by ByMykel's CSGO-API (https://github.com/ByMykel/CSGO-API). Pairing recommendations and approximate palette swatches are subjective project choices, not a complete skin comparison.
