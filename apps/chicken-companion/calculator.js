@@ -63,7 +63,7 @@ function decodeInspect(input){
   return {breed:b,style,verified:key===0};
 }
 const inspect=$("inspect"),inspectStatus=$("inspect-status");
-function importInspect(){try{const p=decodeInspect(inspect.value);choose(p.breed,p.style);inspectStatus.hidden=false;inspectStatus.dataset.kind="success";inspectStatus.textContent="Imported "+cap(p.breed)+" · "+current.name+" (Style "+p.style+"). "+(p.verified?"Link checksum verified.":"Masked link decoded; checksum not verified.");inspect.value="";}catch(e){inspectStatus.hidden=false;inspectStatus.dataset.kind="error";inspectStatus.textContent=e.message;}}
+function importInspect(){if(!inspect.value.trim()&&inspectStatus.dataset.kind==="success")return;try{const p=decodeInspect(inspect.value);choose(p.breed,p.style);inspectStatus.hidden=false;inspectStatus.dataset.kind="success";inspectStatus.textContent="Imported "+cap(p.breed)+" · "+current.name+" (Style "+p.style+"). "+(p.verified?"Link checksum verified.":"Masked link decoded; checksum not verified.");inspect.value="";}catch(e){inspectStatus.hidden=false;inspectStatus.dataset.kind="error";inspectStatus.textContent=e.message;}}
 $("inspect-form").addEventListener("submit",e=>{e.preventDefault();importInspect();});
 inspect.addEventListener("paste",()=>setTimeout(()=>{if(/^steam(?::|%)/i.test(inspect.value.trim()))importInspect();},0));
 
