@@ -1,58 +1,9 @@
-"use strict";
-(() => {
-const endpoint="https://rtizkcrxiynkfvsybrfp.supabase.co/functions/v1/chicken-passports";
-const el=id=>document.getElementById(id),form=el("passport-form"),board=el("passport-board"),feedback=el("passport-feedback"),panel=el("passport"),sort=el("passport-sort"),storageKey="chicken-passport-v1";
-const node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
-const lookup=p=>rows.find(r=>r.breed===p.breed&&r.style===p.style);
-const urlFor=id=>{const u=new URL(location.pathname,location.origin);u.searchParams.set("passport",id);u.hash="passport";return u.href;};
-let owner=null;try{owner=JSON.parse(localStorage.getItem(storageKey)||"null");}catch{}
-let visibleId=new URLSearchParams(location.search).get("passport"),requestNumber=0;
-async function api(query="",options={}){const r=await fetch(endpoint+query,options);const data=await r.json();if(!r.ok)throw Error(data.error||"Unable to connect.");return data;}
-function localOwner(v){localStorage.setItem(storageKey,JSON.stringify(v));owner=v;}
-function photo(p){const i=node("img");i.src=artFor(p.breed,p.style);i.alt=cap(p.breed)+" coat render";i.loading="lazy";return i;}
-function pill(score){const [label,cls]=tierFor(score);return node("span","tier tier-"+cls,label);}
-function syncSelection(){
- if(!current)return;
- const sel=el("passport-selection"),details=node("div");
- details.append(node("strong","",cap(current.breed)+" · "+current.name),node("p","passport-small","Style "+current.style+" · "+scoreFor(current.p)+"/100 coat rarity"));
- sel.replaceChildren(photo(current),details);el("passport-traits").disabled=!traitsActive;
- if(!traitsActive)el("passport-traits").checked=false;
-}
-function syncOwner(){const exists=!!owner?.id;el("passport-manage").hidden=!exists;el("passport-form-title").textContent=exists?"Manage your passport":"Publish your chicken";el("passport-submit").firstChild.textContent=exists?"Update passport ":"Publish passport ";if(exists)el("passport-own-link").href=urlFor(owner.id);}
-document.addEventListener("coat-change",syncSelection);
-document.addEventListener("click",e=>{if(e.target.closest?.("#enable-traits"))syncSelection();});
-function tags(p){const t=[];if(p.hue>=80)t.push("Unusual colouring");if(p.saturation>=80)t.push("Ultra-saturated");else if(p.saturation!==null&&p.saturation<=20)t.push("Muted plumage");if(p.fullness>=80)t.push("Extremely chunky");else if(p.fullness!==null&&p.fullness<=20)t.push("Exceptionally slim");if(p.legs>=80)t.push("Exceptionally tall");else if(p.legs!==null&&p.legs<=20)t.push("Short-legged");if(p.tail>=80)t.push("Oversized tail");else if(p.tail!==null&&p.tail<=20)t.push("Compact tail");return t;}
-function renderPassport(p){
- const r=lookup(p);if(!r)throw Error("Unknown coat.");
- const content=node("div"),title=node("h3","",p.nickname),subtitle=node("p","passport-small",cap(p.breed)+" · "+r.name+" · Style "+p.style+" · "+(p.stage==="hen"?"Adult hen":"Pullet"));
- const score=node("p","passport-score",p.coat_score+"/100"),label=node("p","passport-small","Modeled coat rarity · 1 in "+Math.round(1/r.p)+" estimated");
- content.append(pill(p.coat_score),title,subtitle,score,label);
- if(p.overall!==null){content.append(node("p","passport-small","Experimental appearance score: "+p.overall+"/100"));const group=node("div","passport-taglist");tags(p).forEach(t=>group.append(node("span","",t)));content.append(group);}
- content.append(node("p","passport-small","Self-reported community passport · Standard coat render"));
- const links=node("div","passport-links"),share=node("button","","Copy profile link"),check=node("a","primary","Check this coat");
- share.type="button";share.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(urlFor(p.id));share.textContent="Link copied";}catch{prompt("Copy your public link:",urlFor(p.id));}});
- const u=new URL(location.pathname,location.origin);u.searchParams.set("breed",p.breed);u.searchParams.set("style",p.style);u.hash="checker";check.href=u.href;
- links.append(share,check);content.append(links);panel.replaceChildren(photo(p),content);panel.hidden=false;
-}
-async function showPassport(id,scroll=false){try{const {passport}=await api("?id="+encodeURIComponent(id));renderPassport(passport);if(scroll)setTimeout(()=>panel.scrollIntoView({block:"start"}),40);}catch(e){panel.replaceChildren(node("p","passport-small",e.message));panel.hidden=false;}}
-const field={rare:"coat_score",overall:"overall",chunky:"fullness",tall:"legs",tail:"tail",vivid:"saturation",recent:"coat_score"};
-async function loadBoard(){const ticket=++requestNumber,mode=sort.value;board.replaceChildren(node("p","passport-small","Loading leaderboard…"));
- try{const data=await api("?sort="+encodeURIComponent(mode));if(ticket!==requestNumber)return;
- el("passport-total").textContent=data.total.toLocaleString()+" public passport"+(data.total===1?"":"s")+" · top 50";
- board.replaceChildren();if(!data.passports.length){board.append(node("div","passport-empty",data.total?"No appearance scores in this category yet.":"Be the first to publish your chicken."));return;}
- for(const [i,p] of data.passports.entries()){const r=lookup(p);if(!r)continue;const a=node("a","passport-entry");a.href=urlFor(p.id);
- const detail=node("div");detail.append(node("strong","",p.nickname),node("small","",cap(p.breed)+" · "+r.name),pill(p.coat_score));
- const val=node("div","passport-stat",String(p[field[mode]]??"—"));val.append(node("small","",mode==="rare"||mode==="recent"?"coat /100":mode==="overall"?"score /100":"trait /100"));a.append(node("span","passport-rank","#"+(i+1)),photo(p),detail,val);board.append(a);}
- }catch(e){if(ticket!==requestNumber)return;el("passport-total").textContent="Community temporarily unavailable";board.replaceChildren(node("p","passport-empty",e.message));}}
-const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,"0")).join("");
-form.addEventListener("submit",async e=>{e.preventDefault();if(!current)return;const btn=el("passport-submit");btn.disabled=true;feedback.textContent="Publishing…";
- try{if(!owner?.token)localOwner({token:token()});
- const body={id:owner.id||null,token:owner.token,nickname:el("passport-name").value.trim(),breed:current.breed,style:current.style,stage:el("passport-stage").value,consent:el("passport-consent").checked,traits:el("passport-traits").checked&&traitsActive?readTraits():null};
- const data=await api("",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
- localOwner({token:owner.token,id:data.passport.id});visibleId=data.passport.id;syncOwner();renderPassport(data.passport);history.replaceState(null,"",urlFor(visibleId));feedback.textContent="Passport published. Your public link is ready.";loadBoard();panel.scrollIntoView({behavior:"smooth",block:"start"});
- }catch(e){feedback.textContent=e.message;}finally{btn.disabled=false;}});
-el("passport-delete").addEventListener("click",async()=>{if(!owner?.id||!confirm("Delete your public passport and remove it from the leaderboard?"))return;const button=el("passport-delete");button.disabled=true;
- try{await api("",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify(owner)});if(visibleId===owner.id){panel.hidden=true;visibleId=null;history.replaceState(null,"",location.pathname+"#passports");}localStorage.removeItem(storageKey);owner=null;syncOwner();feedback.textContent="Passport deleted.";loadBoard();}catch(e){feedback.textContent=e.message;}finally{button.disabled=false;}});
-sort.addEventListener("change",loadBoard);syncSelection();syncOwner();loadBoard();if(visibleId)showPassport(visibleId,true);
-if(owner?.id)api("?id="+encodeURIComponent(owner.id)).then(({passport:p})=>{el("passport-name").value=p.nickname;el("passport-stage").value=p.stage;}).catch(()=>{feedback.textContent="Your saved passport could not be loaded.";});
+"use strict";(()=>{
+const e=id=>document.getElementById(id);const snapshot={source:"cs2chicken.net",updatedAt:"2026-12-20T19:49:52.831Z",total:1468970,hatchedThisWeek:27876,outOfFeed:479295,byStage:{egg:44833,chick:204294,pullet:638269,hen:581574}};
+const format=n=>Number(n).toLocaleString();
+function render(s,live){for(const [key,val] of Object.entries({total:s.total,hatched:s.hatchedThisWeek,unfed:s.outOfFeed,...s.byStage}))e("census-"+key).textContent=format(val);const when=new Date(s.updatedAt);const old=Date.now()-when.getTime()>2*3600000;e("census-freshness").textContent=(live&&!s.stale&&!old?"Source updated ":"Latest available snapshot · ")+when.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})+" · Independent game-observed sample, not all CS2 players.";}
+render(snapshot,false);
+async function load(){try{const r=await fetch("https://rtizkcrxiynkfvsybrfp.supabase.co/functions/v1/chicken-census",{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const d=await r.json();if(d.source!=="cs2chicken.net"||!validReference(d.reference)||!Number.isFinite(Date.parse(d.updatedAt))||Date.parse(d.updatedAt)<Date.parse(snapshot.updatedAt)||![d.total,d.hatchedThisWeek,d.outOfFeed,...["egg","chick","pullet","hen"].map(k=>d.byStage?.[k])].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error();render(d,true);if(Date.parse(d.reference.observedAt)>=Date.parse(reference.observedAt)){reference=d.reference;refreshObservedCoats();}}catch{}}
+load();setInterval(load,3600000);
+e("steam-lookup").addEventListener("submit",ev=>{ev.preventDefault();const value=e("steam-profile").value.trim();const valid=s=>/^\d{17}$/.test(s)&&BigInt(s)>=76561197960265728n&&BigInt(s)<=76561202255233023n;let id=valid(value)?value:null;if(!id){try{const u=new URL(value);const m=u.hostname.toLowerCase()==="steamcommunity.com"&&u.pathname.match(/^\/profiles\/([0-9]{17})\/?$/);if(m&&valid(m[1]))id=m[1];}catch{}}if(!id){e("steam-result").textContent="Enter a 17-digit SteamID64 or numeric Steam profile URL. For player names or custom URLs, use the registry search below.";return;}const target="https://cs2chicken.net/chicken/"+id;const link=document.createElement("a");link.href=target;link.target="_blank";link.rel="noopener";link.textContent="Open existing profile on cs2chicken.net ↗";e("steam-result").replaceChildren(link);window.open(target,"_blank","noopener");});
 })();
