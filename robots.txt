@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://samuelburke.ca/apps/chicken-companion/sitemap.xml
